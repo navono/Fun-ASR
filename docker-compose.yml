@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  funasr-openai:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: funasr:openai-latest
+    container_name: funasr-openai
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      - MODEL_DIR=${MODEL_DIR:-FunAudioLLM/Fun-ASR-Nano-2512}
+      - DEVICE=${DEVICE:-cuda:0}
+      - VAD_MODEL=${VAD_MODEL:-}
+      - PORT=8000
+      - HOST=${HOST:-0.0.0.0}
+    volumes:
+      # Mount model cache directory to avoid re-downloading
+      - ${MODEL_CACHE_DIR:-~/.cache/modelscope}:/root/.cache/modelscope
+      # Mount code for development (optional)
+      - ./runtime:/workspace/Fun-ASR/runtime
+      - ./model.py:/workspace/Fun-ASR/model.py
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ['${GPU_IDS:-all}']
+              capabilities: [gpu]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+networks:
+  default:
+    name: funasr_network
